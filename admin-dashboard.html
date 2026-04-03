@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Layer Forge - Admin Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+<body class="bg-zinc-950 text-white">
+
+    <div class="max-w-7xl mx-auto px-6 py-8">
+        <div class="flex justify-between items-center mb-10">
+            <h1 class="text-4xl font-bold logo-font flex items-center gap-3">
+                <i class="fa-solid fa-shield-halved text-orange-500"></i> ADMIN DASHBOARD
+            </h1>
+            <a href="index.html" class="px-6 py-3 border border-orange-400 text-orange-400 hover:bg-orange-400 hover:text-white rounded-3xl">Back to Store</a>
+            <button onclick="logoutAdmin()" class="px-6 py-3 border border-red-400 text-red-400 hover:bg-red-400 hover:text-white rounded-3xl">
+                LOGOUT
+            </button>
+        </div>
+
+        <!-- Add/Edit Form -->
+        <div class="bg-zinc-900 rounded-3xl p-8 mb-12">
+            <h3 id="form-title" class="text-2xl font-semibold mb-6">Add New Product</h3>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div>
+                    <label class="block text-sm mb-2 text-gray-400">Product Image</label>
+                    <div id="image-upload-area" onclick="document.getElementById('image-upload').click()" 
+                         class="border-2 border-dashed border-orange-700 hover:border-orange-500 rounded-3xl h-64 flex flex-col items-center justify-center cursor-pointer">
+                        <i class="fa-solid fa-cloud-arrow-up text-4xl mb-3 text-gray-400"></i>
+                        <p class="text-gray-400">Click to upload image</p>
+                        <input type="file" id="image-upload" accept="image/*" class="hidden" onchange="handleImageUpload(event)">
+                    </div>
+                    <div id="image-preview" class="mt-4 hidden w-48 h-48 rounded-2xl image-preview border border-orange-800"></div>
+                </div>
+
+                <div class="space-y-5">
+                    <input id="new-name" placeholder="Product Name" class="w-full px-6 py-4 bg-zinc-800 rounded-3xl">
+                    <textarea id="new-desc" placeholder="Description..." rows="3" class="w-full px-6 py-4 bg-zinc-800 rounded-3xl"></textarea>
+                    
+                    <div>
+                        <label class="block text-sm mb-2 text-gray-400">Category</label>
+                        <select id="new-category" class="w-full px-6 py-4 bg-zinc-800 rounded-3xl">
+                            <option value="Clickers">Clickers</option>
+                            <option value="Infinity Cubes">Infinity Cubes</option>
+                            <option value="Gear Fidgets">Gear Fidgets</option>
+                            <option value="Flexi Animals">Flexi Animals</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm mb-2 text-gray-400">Price ($)</label>
+                        <input type="number" id="new-price" step="0.01" placeholder="24.99" 
+                               class="w-full px-6 py-4 bg-zinc-800 rounded-3xl">
+                    </div>
+
+                    <button onclick="saveProduct()" id="save-btn" 
+                            class="w-full py-5 bg-orange-500 hover:bg-orange-600 rounded-3xl text-lg font-semibold">
+                        SAVE PRODUCT
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Products List -->
+        <h3 class="text-2xl font-semibold mb-6">All Products</h3>
+        <div id="admin-products-list" class="space-y-6"></div>
+    </div>
+
+    <script>
+        let products = [];
+        let editingIndex = null;
+        let currentImageBase64 = null;
+
+        function loadData() {
+            const saved = localStorage.getItem('layerforge_products');
+            if (saved) products = JSON.parse(saved);
+            else {
+                products = [];
+                saveProducts();
+            }
+        }
+
+        function saveProducts() {
+            localStorage.setItem('layerforge_products', JSON.stringify(products));
+        }
+
+        function handleImageUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            if (file.size > 5*1024*1024) return alert("Image too large (max 5MB)");
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                currentImageBase64 = ev.target.result;
+                const preview = document.getElementById('image-preview');
+                preview.style.backgroundImage = `url(${currentImageBase64})`;
+                preview.classList.remove('hidden');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function saveProduct() {
+            const name = document.getElementById('new-name').value.trim();
+            if (!name) return alert("Product name is required");
+
+            const desc = document.getElementById('new-desc').value.trim();
+            const category = document.getElementById('new-category').value;
+            const price = parseFloat(document.getElementById('new-price').value) || 24.99;
+
+            const image = currentImageBase64 || (editingIndex !== null ? products[editingIndex].image : "https://picsum.photos/id/1015/800/800");
+
+            const newProduct = {
+                id: editingIndex !== null ? products[editingIndex].id : Date.now(),
+                name: name,
+                description: desc || "Custom 3D printed model",
+                category: category,
+                image: image,
+                price: price,
+                variants: []
+            };
+
+            if (editingIndex !== null) {
+                products[editingIndex] = newProduct;
+            } else {
+                products.unshift(newProduct);
+            }
+
+            saveProducts();
+            renderAdminProducts();
+            resetForm();
+            alert(editingIndex !== null ? "Product updated!" : "New product added!");
+        }
+
+        function resetForm() {
+            document.getElementById('new-name').value = '';
+            document.getElementById('new-desc').value = '';
+            document.getElementById('new-price').value = '';
+            currentImageBase64 = null;
+            document.getElementById('image-preview').classList.add('hidden');
+            editingIndex = null;
+        }
+
+        function editProduct(index) {
+            const p = products[index];
+            editingIndex = index;
+
+            document.getElementById('new-name').value = p.name;
+            document.getElementById('new-desc').value = p.description;
+            document.getElementById('new-category').value = p.category;
+            document.getElementById('new-price').value = p.price || 24.99;
+
+            currentImageBase64 = p.image;
+            const preview = document.getElementById('image-preview');
+            preview.style.backgroundImage = `url(${p.image})`;
+            preview.classList.remove('hidden');
+        }
+
+        function deleteProduct(index) {
+            if (confirm("Delete this product permanently?")) {
+                products.splice(index, 1);
+                saveProducts();
+                renderAdminProducts();
+            }
+        }
+
+        function renderAdminProducts() {
+            const container = document.getElementById('admin-products-list');
+            container.innerHTML = '';
+            products.forEach((product, index) => {
+                const div = document.createElement('div');
+                div.className = "bg-zinc-900 rounded-3xl p-6 flex gap-6";
+                div.innerHTML = `
+                    <img src="${product.image}" class="w-32 h-32 object-cover rounded-2xl">
+                    <div class="flex-1">
+                        <h4 class="font-semibold text-xl">${product.name}</h4>
+                        <p class="text-zinc-400">${product.description}</p>
+                        <p class="text-orange-400">$${product.price} • ${product.category}</p>
+                    </div>
+                    <div>
+                        <button onclick="editProduct(${index})" class="block w-full mb-2 px-5 py-2 bg-zinc-800 hover:bg-orange-600 rounded-2xl">Edit</button>
+                        <button onclick="deleteProduct(${index})" class="block w-full px-5 py-2 bg-red-900 hover:bg-red-600 rounded-2xl">Delete</button>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function logoutAdmin() {
+            window.location.href = "admin.html";
+        }
+
+        function init() {
+            loadData();
+            renderAdminProducts();
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>

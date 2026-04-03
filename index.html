@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Layer Forge • Custom 3D Prints</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap');
+        
+        .logo-font { font-family: 'Space Grotesk', sans-serif; }
+        .glow-orange { text-shadow: 0 0 25px #f97316; }
+
+        .swatch { transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); }
+        .swatch.selected { box-shadow: 0 0 0 4px #f97316; transform: scale(1.15); }
+
+        .category-btn {
+            transition: all 0.3s ease;
+        }
+        .category-btn.active {
+            background-color: #f97316;
+            color: white;
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body class="bg-zinc-950 text-white">
+
+    <!-- Navbar - Clean for buyers -->
+    <nav class="bg-black border-b border-orange-900 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-6 py-5 flex items-center justify-between">
+            <div class="flex items-center gap-x-4">
+                <img src="logo.png" alt="Layer Forge Logo" class="w-20 h-20 object-contain drop-shadow-2xl">
+                <div>
+                    <h1 class="logo-font text-4xl font-bold tracking-tighter text-white glow-orange">LAYER FORGE</h1>
+                    <p class="text-xs text-orange-400 tracking-widest -mt-1">3D PRINTING</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-x-8 text-sm font-medium">
+                <a onclick="showView('shop')" class="hover:text-orange-500 cursor-pointer">SHOP</a>
+                <a onclick="showCart()" class="hover:text-orange-500 cursor-pointer relative">
+                    CART <span id="cart-count-badge" class="absolute -top-1 -right-1 bg-orange-500 text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center">0</span>
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero -->
+    <div id="hero-view" class="bg-gradient-to-br from-zinc-950 to-black py-24">
+        <div class="max-w-7xl mx-auto px-6 text-center">
+            <h2 class="text-6xl md:text-7xl font-bold logo-font leading-none mb-6 glow-orange">
+                3D PRINTS THAT <span class="text-orange-500">BURN BRIGHT</span>
+            </h2>
+            <button onclick="showView('shop')" 
+                    class="mt-8 px-12 py-6 bg-orange-500 hover:bg-orange-600 rounded-3xl text-xl font-semibold transition-all">
+                START FORGING
+            </button>
+        </div>
+    </div>
+
+    <!-- Shop View -->
+    <div id="shop-view" class="max-w-7xl mx-auto px-6 py-12 hidden">
+        <h2 class="text-4xl font-semibold logo-font mb-8 text-orange-400">Our Forge</h2>
+        <div class="flex flex-wrap gap-3 mb-10" id="category-bar"></div>
+        <div id="products-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8"></div>
+    </div>
+
+    <!-- Product Modal -->
+    <div id="product-modal" class="hidden fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-4">
+        <div class="bg-zinc-900 rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-auto">
+            <div class="p-6 border-b border-orange-900 flex justify-between items-center">
+                <h3 id="modal-name" class="text-2xl font-semibold"></h3>
+                <button onclick="hideProductModal()" class="text-4xl leading-none text-orange-400 hover:text-orange-500">×</button>
+            </div>
+            <div class="p-8 flex flex-col md:flex-row gap-8">
+                <img id="modal-image" class="w-full md:w-5/12 aspect-square object-cover rounded-2xl" alt="">
+                <div class="flex-1">
+                    <p id="modal-desc" class="text-zinc-400 mb-8"></p>
+                    <div class="mb-6">
+                        <p class="text-sm font-medium mb-3 text-orange-400">CHOOSE COLOR</p>
+                        <div id="color-swatches" class="flex flex-wrap gap-4"></div>
+                    </div>
+                    <div class="mb-8">
+                        <span class="text-sm text-zinc-400">Price</span>
+                        <span id="modal-price" class="text-4xl font-bold text-orange-500 ml-3"></span>
+                    </div>
+                    <button onclick="addCurrentToCart()" 
+                            class="w-full py-6 bg-orange-500 hover:bg-orange-600 rounded-3xl text-xl font-semibold">
+                        ADD TO CART
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cart Modal -->
+    <div id="cart-modal" class="hidden fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-4">
+        <div class="bg-zinc-900 rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col">
+            <div class="p-6 border-b border-orange-900 flex justify-between items-center">
+                <h2 class="text-3xl font-semibold">Your Cart</h2>
+                <button onclick="hideCart()" class="text-4xl leading-none text-orange-400 hover:text-orange-500">×</button>
+            </div>
+            <div id="cart-items" class="flex-1 p-6 overflow-auto space-y-6"></div>
+            <div class="p-6 border-t border-orange-900 space-y-6">
+                <div>
+                    <h3 class="text-lg font-medium mb-4 text-orange-400">Your Details</h3>
+                    <input type="text" id="customer-name" placeholder="Full Name *" class="w-full px-5 py-4 bg-zinc-800 rounded-2xl mb-4">
+                    <input type="email" id="customer-email" placeholder="Email Address *" class="w-full px-5 py-4 bg-zinc-800 rounded-2xl">
+                </div>
+                <div class="flex justify-between text-xl font-semibold">
+                    <span>Total</span>
+                    <span id="cart-total" class="text-orange-500">$0.00</span>
+                </div>
+                <button onclick="placeOrder()" 
+                        class="w-full py-6 bg-orange-500 hover:bg-orange-600 rounded-3xl text-xl font-semibold transition-all">
+                    PLACE ORDER
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== CONFIG ====================
+        const EMAILJS_PUBLIC_KEY = "8Mv4kzwUCM_nz0QDZ";
+        const EMAILJS_SERVICE_ID = "service_oy3n2zr";
+        const EMAILJS_TEMPLATE_ID = "template_kb77h9e";
+
+        let products = [];
+        let cart = [];
+        let currentProduct = null;
+        let selectedVariant = 0;
+        let currentCategory = "All";
+
+        const categories = ["All", "Clickers", "Infinity Cubes", "Gear Fidgets", "Flexi Animals"];
+
+        function initEmailJS() {
+            emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
+        }
+
+        function loadData() {
+            const saved = localStorage.getItem('layerforge_products');
+            if (saved) {
+                products = JSON.parse(saved);
+            } else {
+                products = [
+                    { 
+                        id: 1, 
+                        name: "Magnetic Clicker", 
+                        category: "Clickers", 
+                        description: "Satisfying mechanical & magnetic clicker", 
+                        image: "https://picsum.photos/id/1015/800/800", 
+                        price: 19.99,
+                        variants: [
+                            {color: "Red", hex: "#e11d48", price: 19.99},
+                            {color: "Blue", hex: "#3b82f6", price: 19.99}
+                        ]
+                    }
+                ];
+                saveProducts();
+            }
+            const savedCart = localStorage.getItem('layerforge_cart');
+            if (savedCart) cart = JSON.parse(savedCart);
+        }
+
+        function saveProducts() {
+            localStorage.setItem('layerforge_products', JSON.stringify(products));
+        }
+
+        function saveCart() {
+            localStorage.setItem('layerforge_cart', JSON.stringify(cart));
+        }
+
+        function renderCategoryBar() {
+            const container = document.getElementById('category-bar');
+            container.innerHTML = '';
+            categories.forEach(cat => {
+                const btn = document.createElement('button');
+                btn.className = `category-btn px-6 py-3 rounded-3xl text-sm font-medium ${cat === currentCategory ? 'active' : 'bg-zinc-900 hover:bg-zinc-800'}`;
+                btn.textContent = cat;
+                btn.onclick = () => {
+                    currentCategory = cat;
+                    renderCategoryBar();
+                    renderShop();
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        function renderShop() {
+            const container = document.getElementById('products-grid');
+            container.innerHTML = '';
+
+            const filtered = currentCategory === "All" 
+                ? products 
+                : products.filter(p => p.category === currentCategory);
+
+            filtered.forEach(product => {
+                const minPrice = product.variants.length ? Math.min(...product.variants.map(v => v.price)) : (product.price || 24.99);
+                const html = `
+                <div onclick="openProduct(${product.id})" class="cursor-pointer bg-zinc-900 rounded-3xl overflow-hidden border border-orange-900 hover:border-orange-500 transition-all">
+                    <div class="aspect-square">
+                        <img src="${product.image}" class="w-full h-full object-cover">
+                    </div>
+                    <div class="p-5">
+                        <h3 class="font-semibold text-lg">${product.name}</h3>
+                        <p class="text-xs text-zinc-400 line-clamp-2 mt-1">${product.description}</p>
+                        <div class="mt-4 flex justify-between items-end">
+                            <span class="text-2xl font-bold text-orange-400">$${minPrice.toFixed(2)}</span>
+                            <span class="text-xs bg-zinc-800 px-4 py-2 rounded-3xl">${product.category}</span>
+                        </div>
+                    </div>
+                </div>`;
+                container.innerHTML += html;
+            });
+        }
+
+        function openProduct(id) {
+            currentProduct = products.find(p => p.id === id);
+            if (!currentProduct) return;
+            selectedVariant = 0;
+            document.getElementById('modal-image').src = currentProduct.image;
+            document.getElementById('modal-name').textContent = currentProduct.name;
+            document.getElementById('modal-desc').textContent = currentProduct.description;
+            renderColorSwatches();
+            updatePrice();
+            document.getElementById('product-modal').classList.remove('hidden');
+            document.getElementById('product-modal').classList.add('flex');
+        }
+
+        function hideProductModal() {
+            const modal = document.getElementById('product-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function renderColorSwatches() {
+            const container = document.getElementById('color-swatches');
+            container.innerHTML = '';
+            currentProduct.variants.forEach((variant, i) => {
+                const div = document.createElement('div');
+                div.className = `swatch w-10 h-10 rounded-2xl cursor-pointer border-2 ${i === selectedVariant ? 'selected border-orange-500' : 'border-gray-700'}`;
+                div.style.backgroundColor = variant.hex;
+                div.onclick = () => {
+                    selectedVariant = i;
+                    renderColorSwatches();
+                    updatePrice();
+                };
+                container.appendChild(div);
+            });
+        }
+
+        function updatePrice() {
+            const price = currentProduct.variants[selectedVariant] ? currentProduct.variants[selectedVariant].price : (currentProduct.price || 24.99);
+            document.getElementById('modal-price').textContent = '$' + price.toFixed(2);
+        }
+
+        function addCurrentToCart() {
+            if (!currentProduct) return;
+            const variant = currentProduct.variants[selectedVariant] || {color: "Default", price: currentProduct.price || 24.99};
+            cart.push({
+                id: Date.now(),
+                productId: currentProduct.id,
+                name: currentProduct.name,
+                color: variant.color,
+                price: variant.price,
+                image: currentProduct.image,
+                quantity: 1
+            });
+            saveCart();
+            updateCartCount();
+            hideProductModal();
+            alert(`${currentProduct.name} (${variant.color}) added to cart!`);
+        }
+
+        function updateCartCount() {
+            const count = cart.reduce((sum, item) => sum + item.quantity, 0);
+            document.getElementById('cart-count-badge').textContent = count;
+        }
+
+        function renderCart() {
+            const container = document.getElementById('cart-items');
+            container.innerHTML = '';
+            if (cart.length === 0) {
+                container.innerHTML = `<div class="text-center py-16 text-gray-400"><i class="fa-solid fa-cart-shopping text-6xl mb-4"></i><p>Your cart is empty</p></div>`;
+                document.getElementById('cart-total').textContent = '$0.00';
+                return;
+            }
+            let total = 0;
+            cart.forEach((item, index) => {
+                const itemTotal = item.price * item.quantity;
+                total += itemTotal;
+                const html = `
+                <div class="flex gap-4 bg-zinc-800 rounded-3xl p-4">
+                    <img src="${item.image}" class="w-24 h-24 object-cover rounded-2xl">
+                    <div class="flex-1">
+                        <h4 class="font-semibold">${item.name}</h4>
+                        <p class="text-sm text-zinc-400">${item.color}</p>
+                        <div class="flex items-center gap-4 mt-4">
+                            <button onclick="changeQuantity(${index}, -1)" class="w-9 h-9 bg-zinc-700 hover:bg-zinc-600 rounded-2xl text-lg">-</button>
+                            <span class="font-mono text-xl w-8 text-center">${item.quantity}</span>
+                            <button onclick="changeQuantity(${index}, 1)" class="w-9 h-9 bg-zinc-700 hover:bg-zinc-600 rounded-2xl text-lg">+</button>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <p class="font-bold text-orange-400">$${itemTotal.toFixed(2)}</p>
+                        <button onclick="removeFromCart(${index})" class="text-red-400 hover:text-red-500 text-sm mt-6">Remove</button>
+                    </div>
+                </div>`;
+                container.innerHTML += html;
+            });
+            document.getElementById('cart-total').textContent = '$' + total.toFixed(2);
+        }
+
+        function changeQuantity(index, delta) {
+            cart[index].quantity = Math.max(1, cart[index].quantity + delta);
+            saveCart();
+            renderCart();
+            updateCartCount();
+        }
+
+        function removeFromCart(index) {
+            if (confirm("Remove this item?")) {
+                cart.splice(index, 1);
+                saveCart();
+                renderCart();
+                updateCartCount();
+            }
+        }
+
+        function showCart() {
+            renderCart();
+            document.getElementById('cart-modal').classList.remove('hidden');
+            document.getElementById('cart-modal').classList.add('flex');
+        }
+
+        function hideCart() {
+            const modal = document.getElementById('cart-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function placeOrder() {
+            const name = document.getElementById('customer-name').value.trim();
+            const email = document.getElementById('customer-email').value.trim();
+            if (!name || !email) return alert("Please enter name and email");
+            if (cart.length === 0) return;
+
+            let orderDetails = "";
+            let total = 0;
+            cart.forEach(item => {
+                const itemTotal = item.price * item.quantity;
+                orderDetails += `• ${item.name} (${item.color}) × ${item.quantity} = $${itemTotal.toFixed(2)}\n`;
+                total += itemTotal;
+            });
+
+            const templateParams = {
+                customer_name: name,
+                customer_email: email,
+                order_details: orderDetails,
+                total: total.toFixed(2),
+                order_date: new Date().toLocaleString()
+            };
+
+            try {
+                await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, templateParams);
+                alert(`✅ Thank you, ${name}! Your order has been submitted.`);
+                cart = [];
+                saveCart();
+                updateCartCount();
+                hideCart();
+                document.getElementById('customer-name').value = '';
+                document.getElementById('customer-email').value = '';
+            } catch (error) {
+                alert("Order received, but email failed.");
+            }
+        }
+
+        function showView(view) {
+            if (view === 'shop') {
+                document.getElementById('hero-view').classList.add('hidden');
+                document.getElementById('shop-view').classList.remove('hidden');
+                renderCategoryBar();
+                renderShop();
+            }
+        }
+
+        function renderCategoryBar() {
+            const container = document.getElementById('category-bar');
+            container.innerHTML = '';
+            categories.forEach(cat => {
+                const btn = document.createElement('button');
+                btn.className = `category-btn px-6 py-3 rounded-3xl text-sm font-medium ${cat === currentCategory ? 'active' : 'bg-zinc-900 hover:bg-zinc-800'}`;
+                btn.textContent = cat;
+                btn.onclick = () => {
+                    currentCategory = cat;
+                    renderCategoryBar();
+                    renderShop();
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        function init() {
+            loadData();           // ← This ensures latest data is loaded
+            updateCartCount();
+            showView('shop');
+            initEmailJS();
+            console.log("%cLayer Forge Public Store - Data synced", "color: #f97316");
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
